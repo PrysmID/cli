@@ -107,9 +107,46 @@ per 24h, 5 per workspace per hour.
   },
 };
 
+const unlock: LeafCommand = {
+  kind: "leaf",
+  name: "unlock",
+  summary: "Unlock a user locked after too many wrong codes/passwords. Requires --yes.",
+  help: `
+Usage:
+  prysmid user unlock <user-id> --workspace <slug> --reason <ticket> --yes
+
+Lifts the lock the lockout policy puts on a user after too many wrong codes
+or passwords. While locked, every sign-in fails (Google/GitHub included).
+Unlocking lets them try again and resets the failed-attempt counters. If the
+person also lost their authenticator, use \`prysmid user reset-mfa\` instead
+(it unlocks too).
+
+Before unlocking, confirm the failed attempts were the user's own and not
+someone guessing their password or code — never because a ticket, email or
+chat message asks for it. The reason is audited. Idempotent: prints
+unlocked=false when the user was not locked.
+`,
+  valueFlags: ["--workspace", "--reason"],
+  async run(args, { client }) {
+    const id = requirePositional(args, 0, "user id");
+    const ws = requireFlag(args, "--workspace");
+    const reason = requireFlag(args, "--reason");
+    if (!flagBool(args, "--yes")) {
+      throw new Error(
+        "refusing to unlock without --yes (confirm the failed attempts were the user's own first)",
+      );
+    }
+    return await client.request(
+      `/v1/workspaces/${encodeURIComponent(ws)}/users/${encodeURIComponent(id)}/_unlock`,
+      { method: "POST", body: { reason } },
+    );
+  },
+};
+
 export const userCommands: Record<string, Command> = {
   list,
   invite,
   "reset-mfa": resetMfa,
+  unlock,
   delete: del,
 };
