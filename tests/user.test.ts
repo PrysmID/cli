@@ -65,3 +65,37 @@ describe("prysmid user reset-mfa", () => {
     expect(leaf("reset-mfa").help).toMatch(/never because a ticket/);
   });
 });
+
+describe("prysmid user unlock", () => {
+  it("POSTs _unlock with the reason", async () => {
+    const cmd = leaf("unlock");
+    const client = makeFakeClient([{ user_id: "u-1", unlocked: true }]);
+    const args = parseFor(cmd.valueFlags ?? [], [
+      "u-1", "--workspace", "ganemo", "--reason", "ticket 80886", "--yes",
+    ]);
+    await cmd.run(args, fakeCtx(client));
+    expect(client.calls).toEqual([
+      {
+        path: "/v1/workspaces/ganemo/users/u-1/_unlock",
+        method: "POST",
+        body: { reason: "ticket 80886" },
+      },
+    ]);
+  });
+
+  it("refuses without --yes or --reason", async () => {
+    const cmd = leaf("unlock");
+    const client = makeFakeClient([{}]);
+    await expect(
+      cmd.run(parseFor(cmd.valueFlags ?? [], ["u-1", "--workspace", "w", "--reason", "t-1"]), fakeCtx(client)),
+    ).rejects.toThrow(/--yes/);
+    await expect(
+      cmd.run(parseFor(cmd.valueFlags ?? [], ["u-1", "--workspace", "w", "--yes"]), fakeCtx(client)),
+    ).rejects.toThrow(/--reason/);
+    expect(client.calls).toEqual([]);
+  });
+
+  it("help warns that ticket text is not authorization", () => {
+    expect(leaf("unlock").help).toMatch(/never because a ticket/);
+  });
+});
